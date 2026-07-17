@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { Clock, AlertTriangle, CheckCircle2, ShieldCheck } from 'lucide-react';
 
 interface LinkStatusBannerProps {
@@ -8,7 +9,34 @@ interface LinkStatusBannerProps {
   expiresAt: string;
 }
 
+/**
+ * Todas las fechas se formatean con `timeZone: 'America/Lima'` explícito.
+ *
+ * Sin eso, el servidor (contenedor en UTC) y el navegador (Lima, UTC-5) generan
+ * textos distintos para la misma fecha, React aborta la hidratación (#425/#422)
+ * y remonta el árbol entero. En esta página eso rompía el Payment Brick, que
+ * quedaba montado dos veces sobre el mismo contenedor.
+ */
+const FECHA_LIMA: Intl.DateTimeFormatOptions = {
+  day: '2-digit', month: 'long', year: 'numeric', timeZone: 'America/Lima',
+};
+const FECHA_HORA_LIMA: Intl.DateTimeFormatOptions = {
+  ...FECHA_LIMA, hour: '2-digit', minute: '2-digit',
+};
+
 export default function LinkStatusBanner({ isActive, isUsed, expiresAt }: LinkStatusBannerProps) {
+  // Los hooks van SIEMPRE antes de cualquier return: llamarlos después de un
+  // return temprano rompe las reglas de hooks de React.
+  //
+  // `daysLeft` depende de Date.now(), que difiere entre el render del servidor y
+  // la hidratación; si cae en un borde de día el texto no coincide. Por eso se
+  // calcula recién tras montar.
+  const [daysLeft, setDaysLeft] = useState<number | null>(null);
+
+  useEffect(() => {
+    setDaysLeft(Math.ceil((new Date(expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24)));
+  }, [expiresAt]);
+
   if (isUsed) {
     return (
       <div className="rounded-xl border border-green-200 bg-green-50 p-4">
@@ -32,15 +60,13 @@ export default function LinkStatusBanner({ isActive, isUsed, expiresAt }: LinkSt
             <p className="text-sm font-semibold text-red-800">Link expirado</p>
             <p className="text-xs text-red-600">
               Este link de pago ya no es válido. Venció el{' '}
-              {new Date(expiresAt).toLocaleDateString('es-PE', { day: '2-digit', month: 'long', year: 'numeric' })}.
+              {new Date(expiresAt).toLocaleDateString('es-PE', FECHA_LIMA)}.
             </p>
           </div>
         </div>
       </div>
     );
   }
-
-  const daysLeft = Math.ceil((new Date(expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
 
   return (
     <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-4">
@@ -49,8 +75,10 @@ export default function LinkStatusBanner({ isActive, isUsed, expiresAt }: LinkSt
         <div className="flex-1">
           <p className="text-sm font-semibold text-blue-800">Link de pago activo</p>
           <p className="text-xs text-blue-600">
-            Válido por {daysLeft} día{daysLeft !== 1 ? 's' : ''} más. Expira el{' '}
-            {new Date(expiresAt).toLocaleDateString('es-PE', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}.
+            {daysLeft !== null && (
+              <>Válido por {daysLeft} día{daysLeft !== 1 ? 's' : ''} más. </>
+            )}
+            Expira el {new Date(expiresAt).toLocaleDateString('es-PE', FECHA_HORA_LIMA)}.
           </p>
         </div>
         <Clock size={16} className="text-blue-400" />

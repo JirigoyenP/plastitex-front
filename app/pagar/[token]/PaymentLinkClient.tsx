@@ -7,6 +7,7 @@ import type { PaymentLink } from '@/types';
 import LinkStatusBanner from './components/LinkStatusBanner';
 import PaymentSummary from './components/PaymentSummary';
 import PaymentMethods from './components/PaymentMethods';
+import PaymentSuccess from './components/PaymentSuccess';
 
 interface PaymentLinkClientProps {
   initialLink: PaymentLink;
@@ -15,7 +16,12 @@ interface PaymentLinkClientProps {
 
 export default function PaymentLinkClient({ initialLink, token }: PaymentLinkClientProps) {
   const [link, setLink] = useState<PaymentLink>(initialLink);
-  const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
+  // Arranca en null y se llena tras montar. NO puede inicializarse con new Date():
+  // el servidor renderiza en UTC y el navegador en America/Lima, así que el texto
+  // sale distinto en cada lado, React aborta la hidratación (error #425/#422) y
+  // vuelve a montar todo el árbol. Eso remontaba el Payment Brick por segunda vez
+  // sobre el mismo contenedor y lo dejaba inservible.
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const refresh = useCallback(async () => {
@@ -32,6 +38,11 @@ export default function PaymentLinkClient({ initialLink, token }: PaymentLinkCli
       setIsRefreshing(false);
     }
   }, [token]);
+
+  // Marca la hora recién en el cliente (ver comentario de `lastUpdated`).
+  useEffect(() => {
+    setLastUpdated(new Date());
+  }, []);
 
   // Polling cada 30 segundos
   useEffect(() => {
@@ -72,20 +83,36 @@ export default function PaymentLinkClient({ initialLink, token }: PaymentLinkCli
             </div>
           </div>
 
-          {/* Columna derecha: Métodos de pago */}
+          {/* Columna derecha: métodos de pago o, si ya pagó, su comprobante.
+              Quien vuelve al link después de pagar necesita su código de
+              operación, el seguimiento y el WhatsApp — no una franja de "link
+              usado". Sin redirección acá: entró por su cuenta, no lo echamos. */}
           <div className="lg:col-span-2">
-            {link.is_active && (
+            {link.is_paid ? (
+              <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+                <PaymentSuccess
+                  link={link}
+                  operationCode={link.paid_operation_code}
+                  trackingToken={link.tracking_token}
+                  autoRedirect={false}
+                />
+              </div>
+            ) : link.is_active ? (
               <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
                 <PaymentMethods link={link} token={token} onSubmitted={refresh} />
               </div>
-            )}
+            ) : null}
           </div>
         </div>
 
         {/* Footer */}
         <div className="mt-6 flex items-center justify-between text-xs text-gray-400">
           <span>
-            Última actualización: {lastUpdated.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' })}
+            {lastUpdated
+              ? `Última actualización: ${lastUpdated.toLocaleTimeString('es-PE', {
+                  hour: '2-digit', minute: '2-digit', timeZone: 'America/Lima',
+                })}`
+              : ' '}
           </span>
           <button
             onClick={refresh}

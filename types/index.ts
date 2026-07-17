@@ -77,6 +77,8 @@ export interface Product {
   category_slug: string;
   pricing_tiers: PricingTier[];
   colors: ProductColor[];
+  created_at?: string;
+  updated_at?: string;
 }
 
 // ─── PRODUCT DETAIL (página /[slug]) ─────────────────────────────────────────
@@ -108,6 +110,7 @@ export interface ProductDetail {
   extras: ProductExtra[];
   technical_sheet: TechnicalSheet | null;
   created_at: string;
+  updated_at?: string;
 }
 
 // ─── LOGO SURCHARGE ───────────────────────────────────────────────────────────
@@ -278,9 +281,26 @@ export interface TransferProofStatus {
   admin_notes?: string;
 }
 
+export interface PlinAccount {
+  phone: string;
+  holder: string;
+  instructions: string;
+}
+
+/** Métodos de Mercado Pago que el SERVIDOR autoriza para este monto. */
+export type OnlineMethod = 'card' | 'yape';
+
 export interface PaymentLink {
   order_id: number;
   customer_name: string;
+  /** Prellena el checkout: con el correo, el Brick de MP oculta ese campo. */
+  customer_email: string;
+  /** UUID del pedido para /pedidos/<token>. No es el id secuencial. */
+  tracking_token: string;
+  /** ¿Ya tiene un pago acreditado? Lo decide el backend, no el estado del link. */
+  is_paid: boolean;
+  /** Código de operación del pago acreditado, para quien recarga el link. */
+  paid_operation_code: string;
   subtotal: string;
   delivery_cost: string;
   extra_charges: string;
@@ -295,7 +315,24 @@ export interface PaymentLink {
   is_active: boolean;
   expires_at: string;
   bank_account: BankAccount | null;
+  plin_account: PlinAccount | null;
+  /**
+   * Lo decide el backend, no el navegador: Yape desaparece solo cuando el monto
+   * supera su tope, y la lista llega vacía si Mercado Pago está desactivado.
+   */
+  online_methods: OnlineMethod[];
   transfer_proof: TransferProofStatus;
+}
+
+/** Resultado de un intento de cobro con Mercado Pago. */
+export interface ChargeResult {
+  status: string;
+  message?: string;
+  error?: string;
+  /** Id del pago en MP: el comprobante que se le muestra al cliente. */
+  operation_code?: string;
+  /** UUID para seguir el pedido. */
+  tracking_token?: string;
 }
 
 // ─── COMPLAINT ───────────────────────────────────────────────────────────────

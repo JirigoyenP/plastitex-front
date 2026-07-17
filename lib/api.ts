@@ -1,3 +1,4 @@
+import type { MercadoPagoConfig } from '@/lib/mercadopago';
 import axios from 'axios';
 import type {
   Category,
@@ -14,6 +15,7 @@ import type {
   StoreLocation,
   StorePolicy,
   PaymentLink,
+  ChargeResult,
 } from '@/types';
 
 // ─── Tipos de respuesta ───────────────────────────────────────────────────────
@@ -303,4 +305,43 @@ export async function getPaymentLinkByTokenServer(token: string): Promise<Paymen
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`API error ${res.status}`);
   return res.json();
+}
+// ─── MERCADO PAGO ────────────────────────────────────────────────────────────
+
+/**
+ * Configuración pública del checkout (public key, modo, tope de Yape).
+ * Se lee en runtime para no tener que reconstruir el frontend al rotar
+ * credenciales o al pasar de pruebas a producción.
+ */
+export async function getMercadoPagoConfig(): Promise<MercadoPagoConfig | null> {
+  try {
+    const { data } = await api.get('/api/pagos/mercadopago/config/');
+    return data;
+  } catch {
+    // 503 = pagos desactivados en el backend. La página debe seguir mostrando
+    // transferencia/WhatsApp en vez de romperse entera.
+    return null;
+  }
+}
+
+/**
+ * Envía al backend el token generado por el navegador para cobrar el link.
+ *
+ * Nótese que NO se manda el monto: lo calcula el servidor desde el pedido. Si
+ * se mandara, cualquiera podría editar la petición y pagar S/ 1.
+ */
+export async function payPaymentLink(
+  token: string,
+  payload: {
+    method: 'card' | 'yape';
+    token: string;
+    payer_email?: string;
+    installments?: number;
+    issuer_id?: string;
+    payment_method_id?: string;
+    payer_identification?: { type: string; number: string };
+  },
+): Promise<ChargeResult> {
+  const { data } = await api.post(`/api/payment-links/${token}/pay/`, payload);
+  return data;
 }

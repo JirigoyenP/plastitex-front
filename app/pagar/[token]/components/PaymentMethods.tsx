@@ -1,10 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { MessageCircle, CreditCard, QrCode, Landmark, Smartphone, ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+  MessageCircle, CreditCard, Landmark, Smartphone, ChevronLeft, ChevronRight,
+} from 'lucide-react';
 import { WHATSAPP } from '@/lib/config';
 import type { PaymentLink } from '@/types';
 import BankTransferPanel from './BankTransferPanel';
+import CardPaymentPanel from './CardPaymentPanel';
+import YapePanel from './YapePanel';
+import PlinPanel from './PlinPanel';
 
 interface PaymentMethodsProps {
   link: PaymentLink;
@@ -12,14 +17,27 @@ interface PaymentMethodsProps {
   onSubmitted?: () => void;
 }
 
+type MethodId = 'tarjeta' | 'yape' | 'plin' | 'transferencia' | 'whatsapp';
+
 export default function PaymentMethods({ link, token, onSubmitted }: PaymentMethodsProps) {
   const isActive = link.is_active;
   const transferEnabled = isActive && !!link.bank_account;
+  const plinEnabled = isActive && !!link.plin_account;
+
+  // Qué métodos de Mercado Pago se pueden ofrecer lo decide el BACKEND
+  // (`online_methods`): Yape desaparece solo cuando el monto supera su tope, y
+  // la lista llega vacía si MP está desactivado. El frontend no reimplementa
+  // esa regla — si lo hiciera, quedaría desincronizada del servidor.
+  const online = link.online_methods ?? [];
+  const cardEnabled = isActive && online.includes('card');
+  const yapeEnabled = isActive && online.includes('yape');
 
   // Si ya hay un comprobante en juego, abrir el panel de transferencia directo.
   const proofStatus = link.transfer_proof?.status;
-  const [selected, setSelected] = useState<string | null>(
-    transferEnabled && (proofStatus === 'pending' || proofStatus === 'rejected') ? 'transferencia' : null,
+  const [selected, setSelected] = useState<MethodId | null>(
+    transferEnabled && (proofStatus === 'pending' || proofStatus === 'rejected')
+      ? 'transferencia'
+      : null,
   );
 
   const handleWhatsAppPayment = () => {
@@ -32,8 +50,15 @@ export default function PaymentMethods({ link, token, onSubmitted }: PaymentMeth
     window.open(WHATSAPP.link(lines), '_blank');
   };
 
-  // ── Vista: panel de transferencia seleccionado ──
-  if (selected === 'transferencia' && transferEnabled) {
+  const panels: Partial<Record<MethodId, React.ReactNode>> = {
+    tarjeta:       <CardPaymentPanel link={link} token={token} onPaid={onSubmitted} />,
+    yape:          <YapePanel link={link} token={token} onPaid={onSubmitted} />,
+    plin:          <PlinPanel link={link} token={token} onSubmitted={onSubmitted} />,
+    transferencia: <BankTransferPanel link={link} token={token} onSubmitted={onSubmitted} />,
+  };
+
+  // ── Vista de un método seleccionado ──
+  if (selected && panels[selected]) {
     return (
       <div className="space-y-4">
         <button
@@ -43,60 +68,60 @@ export default function PaymentMethods({ link, token, onSubmitted }: PaymentMeth
         >
           <ChevronLeft size={14} /> Otros métodos de pago
         </button>
-        <BankTransferPanel link={link} token={token} onSubmitted={onSubmitted} />
+        {panels[selected]}
       </div>
     );
   }
 
   const methods = [
     {
-      id: 'transferencia',
+      id: 'tarjeta' as MethodId,
+      label: 'Tarjeta de crédito o débito',
+      description: 'Visa, Mastercard, Amex, Diners · Pago inmediato',
+      icon: CreditCard,
+      enabled: cardEnabled,
+      color: 'bg-brand-navy hover:bg-brand-navy/90',
+      onClick: () => setSelected('tarjeta'),
+    },
+    {
+      id: 'yape' as MethodId,
+      label: 'Yape',
+      description: 'Con tu código de aprobación · Pago inmediato',
+      icon: Smartphone,
+      enabled: yapeEnabled,
+      color: 'bg-[#742384] hover:bg-[#5d1c6a]',
+      onClick: () => setSelected('yape'),
+    },
+    {
+      id: 'plin' as MethodId,
+      label: 'Plin',
+      description: 'Plinea y sube tu captura',
+      icon: Smartphone,
+      enabled: plinEnabled,
+      color: 'bg-[#00A9E0] hover:bg-[#0090bf]',
+      onClick: () => setSelected('plin'),
+    },
+    {
+      id: 'transferencia' as MethodId,
       label: 'Transferencia bancaria',
       description: 'Sin comisión · Sube tu constancia',
       icon: Landmark,
       enabled: transferEnabled,
-      color: 'bg-brand-navy hover:bg-brand-navy/90',
-      textColor: 'text-white',
+      color: 'bg-gray-700 hover:bg-gray-800',
       onClick: () => setSelected('transferencia'),
     },
     {
-      id: 'whatsapp',
+      id: 'whatsapp' as MethodId,
       label: 'Pagar por WhatsApp',
       description: 'Coordina tu pago con un asesor',
       icon: MessageCircle,
       enabled: isActive,
       color: 'bg-[#25D366] hover:bg-[#1db954]',
-      textColor: 'text-white',
       onClick: handleWhatsAppPayment,
     },
-    {
-      id: 'yape',
-      label: 'Yape',
-      description: 'Próximamente',
-      icon: Smartphone,
-      enabled: false,
-      color: 'bg-gray-100',
-      textColor: 'text-gray-400',
-    },
-    {
-      id: 'izipay',
-      label: 'Tarjeta de crédito/débito',
-      description: 'Próximamente',
-      icon: CreditCard,
-      enabled: false,
-      color: 'bg-gray-100',
-      textColor: 'text-gray-400',
-    },
-    {
-      id: 'plin',
-      label: 'Plin',
-      description: 'Próximamente',
-      icon: QrCode,
-      enabled: false,
-      color: 'bg-gray-100',
-      textColor: 'text-gray-400',
-    },
-  ];
+  ].filter((m) => m.enabled);
+  // Se ocultan los métodos no disponibles en vez de mostrarlos grises: un botón
+  // muerto solo genera dudas ("¿por qué no puedo pagar con esto?").
 
   return (
     <div className="space-y-3">
@@ -104,39 +129,29 @@ export default function PaymentMethods({ link, token, onSubmitted }: PaymentMeth
 
       {methods.map((method) => {
         const Icon = method.icon;
-        const isEnabled = method.enabled;
-
         return (
           <button
             key={method.id}
-            onClick={isEnabled ? method.onClick : undefined}
-            disabled={!isEnabled}
-            className={`flex w-full items-center gap-3 rounded-xl border p-4 text-left transition-all duration-200 ${
-              isEnabled
-                ? `${method.color} ${method.textColor} border-transparent shadow-md hover:scale-[1.01] active:scale-[0.99] cursor-pointer`
-                : 'bg-gray-50 border-gray-200 cursor-not-allowed opacity-70'
-            }`}
+            onClick={method.onClick}
+            className={`flex w-full items-center gap-3 rounded-xl border border-transparent p-4 text-left text-white shadow-md transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] ${method.color}`}
           >
-            <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${isEnabled ? 'bg-white/20' : 'bg-gray-100'}`}>
-              <Icon size={20} className={isEnabled ? 'text-white' : 'text-gray-400'} />
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/20">
+              <Icon size={20} className="text-white" />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <p className={`text-sm font-bold ${isEnabled ? method.textColor : 'text-gray-500'}`}>{method.label}</p>
-                {!method.enabled && (
-                  <span className="rounded-full bg-gray-200 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-gray-500">
-                    Próximamente
-                  </span>
-                )}
-              </div>
-              <p className={`text-xs ${isEnabled ? 'text-white/80' : 'text-gray-400'}`}>{method.description}</p>
+              <p className="text-sm font-bold text-white">{method.label}</p>
+              <p className="text-xs text-white/80">{method.description}</p>
             </div>
-            {isEnabled && method.id === 'transferencia' && (
-              <ChevronRight size={18} className="shrink-0 text-white/80" />
-            )}
+            <ChevronRight size={18} className="shrink-0 text-white/80" />
           </button>
         );
       })}
+
+      {methods.length === 0 && (
+        <p className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-center text-xs text-gray-500">
+          No hay métodos de pago disponibles en este momento. Contacta a tu asesor.
+        </p>
+      )}
     </div>
   );
 }

@@ -11,11 +11,13 @@ export async function generateMetadata({ params }: PageProps) {
   const order = await getOrderByTokenServer(token);
 
   if (!order) {
-    return { title: 'Pedido no encontrado | Plastitex' };
+    return { title: 'Pedido no encontrado | Plastitex', robots: { index: false, follow: false } };
   }
 
   return {
     title: `Pedido #${order.id} — ${order.status_display} | Plastitex`,
+    // Seguimiento privado por token: nunca indexar.
+    robots: { index: false, follow: false },
   };
 }
 

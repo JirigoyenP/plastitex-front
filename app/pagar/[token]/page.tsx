@@ -11,11 +11,13 @@ export async function generateMetadata({ params }: PageProps) {
   const link = await getPaymentLinkByTokenServer(token);
 
   if (!link) {
-    return { title: 'Link no encontrado | Plastitex' };
+    return { title: 'Link no encontrado | Plastitex', robots: { index: false, follow: false } };
   }
 
   return {
     title: `Pago ${link.link_type} — Pedido #${link.order_id} | Plastitex`,
+    // Link de pago privado por token: nunca indexar.
+    robots: { index: false, follow: false },
   };
 }
 
