@@ -7,6 +7,15 @@ import Footer from '@/components/layout/Footer';
 import CartSidebar from '@/components/cart/CartSidebar';
 import WhatsAppButton from '@/components/ui/WhatsAppButton';
 import { getCategoriesServer } from '@/lib/api';
+import JsonLd from '@/components/seo/JsonLd';
+import GoogleAnalytics from '@/components/analytics/GoogleAnalytics';
+import PageViewTracker from '@/components/analytics/PageViewTracker';
+import {
+  SITE_URL,
+  organizationSchema,
+  localBusinessSchema,
+  websiteSchema,
+} from '@/lib/seo';
 
 // display: 'swap' → no bloquea render mientras carga la fuente
 const inter = Inter({
@@ -16,17 +25,51 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
+  // metadataBase → convierte las URLs relativas (canonical, OG) en absolutas.
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: 'Plastitex — Artículos Publicitarios y Merchandising',
+    default: 'Plastitex | Artículos publicitarios y merchandising personalizado en Perú',
     template: '%s | Plastitex',
   },
   description:
-    'Fabricantes de artículos publicitarios y merchandising. Calidad garantizada, envío a todo el Perú.',
+    'Fabricantes de artículos publicitarios y merchandising personalizado con tu logo: mugs, tomatodos, botellas, USB, textiles y más. Cotiza al por mayor con envío a todo el Perú.',
+  keywords: [
+    'artículos publicitarios',
+    'merchandising',
+    'productos personalizados con logo',
+    'regalos corporativos',
+    'artículos promocionales',
+    'merchandising Perú',
+    'productos publicitarios al por mayor',
+  ],
+  applicationName: 'Plastitex',
+  alternates: { canonical: '/' },
   openGraph: {
-    title: 'Plastitex — Artículos Publicitarios y Merchandising',
-    description: 'Fabricantes de artículos publicitarios. Envío a todo el Perú.',
-    locale: 'es_PE',
     type: 'website',
+    locale: 'es_PE',
+    url: SITE_URL,
+    siteName: 'Plastitex',
+    title: 'Plastitex | Artículos publicitarios y merchandising personalizado',
+    description:
+      'Merchandising y artículos publicitarios personalizados con tu logo. Envío a todo el Perú.',
+    images: [{ url: '/logo-plastitex.webp', alt: 'Plastitex' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Plastitex | Artículos publicitarios y merchandising',
+    description: 'Merchandising personalizado con tu logo. Envío a todo el Perú.',
+    images: ['/logo-plastitex.webp'],
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-image-preview': 'large',
+      'max-snippet': -1,
+      'max-video-preview': -1,
+    },
   },
   icons: {
     icon: '/isotipo-plastitex.png',
@@ -54,6 +97,10 @@ export default async function RootLayout({
     // suppressHydrationWarning → evita mismatch de hidratación por extensiones del browser
     <html lang="es" className={inter.variable} suppressHydrationWarning>
       <body className="bg-white text-gray-900 antialiased font-sans">
+        <GoogleAnalytics />
+        <PageViewTracker />
+        {/* Datos estructurados globales: identidad de marca, sitio y local físico. */}
+        <JsonLd data={[organizationSchema(), websiteSchema(), localBusinessSchema()]} />
         <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:bg-brand-navy focus:text-white focus:px-4 focus:py-2 focus:rounded-full focus:text-sm focus:font-semibold">
           Saltar al contenido
         </a>
