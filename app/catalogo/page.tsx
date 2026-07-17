@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import {
   getProductsPaginated,
   getCategoriesServer,
@@ -23,6 +24,68 @@ interface PageProps {
 }
 
 export const revalidate = 30;
+
+export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
+  const params = await searchParams;
+  const categoria = params.categoria ?? params.category;
+  // ¿Hay filtros además de la categoría? (búsqueda, precio, orden, página>1, etc.)
+  const hasOtherFilters = Boolean(
+    params.search ||
+      params.q ||
+      params.min_price ||
+      params.max_price ||
+      params.in_stock ||
+      params.featured ||
+      params.allows_logo ||
+      params.ordering ||
+      (params.page && Number(params.page) > 1) ||
+      params.mayorista,
+  );
+
+  // Página de categoría "limpia" → landing indexable y valiosa para SEO.
+  if (categoria && !hasOtherFilters) {
+    const categories = await getCategoriesServer().catch(() => []);
+    const cat = categories.find((c) => c.slug === categoria);
+    const name = cat?.name ?? categoria;
+    const title = `${name} — Artículos publicitarios personalizados`;
+    const description = `Catálogo de ${name} personalizables con tu logo. Merchandising al por mayor con envío a todo el Perú. Cotiza con Plastitex.`;
+    return {
+      title,
+      description,
+      alternates: { canonical: `/catalogo?categoria=${categoria}` },
+      openGraph: {
+        type: 'website',
+        title: `${title} | Plastitex`,
+        description,
+        url: `/catalogo?categoria=${categoria}`,
+      },
+    };
+  }
+
+  // Vistas filtradas/paginadas/búsqueda → no indexar (evita duplicados), sí seguir enlaces.
+  if (hasOtherFilters) {
+    return {
+      title: 'Catálogo',
+      robots: { index: false, follow: true },
+      alternates: { canonical: categoria ? `/catalogo?categoria=${categoria}` : '/catalogo' },
+    };
+  }
+
+  const title = 'Catálogo de artículos publicitarios y merchandising';
+  const description =
+    'Explora el catálogo completo de Plastitex: mugs, tomatodos, botellas, USB, textiles y más, personalizables con tu logo. Envío a todo el Perú.';
+  return {
+    title,
+    description,
+    alternates: { canonical: '/catalogo' },
+    openGraph: {
+      type: 'website',
+      title: `${title} | Plastitex`,
+      description,
+      url: '/catalogo',
+    },
+  };
+}
 
 function isValidOrdering(v: unknown): v is ProductFilters['ordering'] {
   return (

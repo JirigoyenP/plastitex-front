@@ -341,6 +341,7 @@ function CTAButton({ cta }: { cta: QuickCTA }) {
       </span>
       <ArrowRight
         size={14}
+
         strokeWidth={2.5}
         className="shrink-0 transition-transform group-hover:translate-x-0.5"
       />
