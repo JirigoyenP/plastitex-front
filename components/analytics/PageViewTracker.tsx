@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
+import { captureAttribution } from '@/lib/tracking';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? '';
 
@@ -25,6 +26,12 @@ const NON_PRODUCT_ROOTS = new Set([
  */
 export default function PageViewTracker() {
   const pathname = usePathname();
+
+  // Captura la fuente (UTM del anuncio) en la primera carga, para atribuir de
+  // dónde vino el visitante cuando luego haga clic en WhatsApp.
+  useEffect(() => {
+    captureAttribution();
+  }, []);
 
   useEffect(() => {
     if (!API_URL || !pathname) return;

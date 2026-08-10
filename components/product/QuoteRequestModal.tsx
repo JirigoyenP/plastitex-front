@@ -5,6 +5,7 @@ import { X, Loader2, CheckCircle, MessageCircle, AlertCircle, Store, Truck } fro
 import type { ProductDetail } from '@/types';
 import { createQuote } from '@/lib/api';
 import { WHATSAPP } from '@/lib/config';
+import { trackInteraction } from '@/lib/tracking';
 import AddressMapPicker, { type AddressValue } from '@/components/checkout/AddressMapPicker';
 
 interface QuoteRequestModalProps {
@@ -110,6 +111,7 @@ export default function QuoteRequestModal({
           : {}),
       });
       setStatus('done');
+      trackInteraction('quote_request', { location: 'product', productSlug: product.slug });
       // Abrir WhatsApp para coordinar (el cliente adjunta su logo ahí).
       window.open(WHATSAPP.link(whatsappMessage), '_blank');
     } catch {

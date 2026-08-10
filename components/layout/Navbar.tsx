@@ -31,9 +31,8 @@ const ATENCION_LINKS = [
 
 const SEARCH_PLACEHOLDERS = [
   'Buscar tomatodos...',
-  'Buscar mugs personalizados...',
-  'Buscar llaveros...',
-  'Buscar USB publicitarios...',
+  'Buscar bolsas ecológicas...',
+  'Buscar mochilas personalizadas...',
   'Buscar pad mouse...',
 ];
 

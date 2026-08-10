@@ -73,7 +73,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
 
   const title = 'Catálogo de artículos publicitarios y merchandising';
   const description =
-    'Explora el catálogo completo de Plastitex: mugs, tomatodos, botellas, USB, textiles y más, personalizables con tu logo. Envío a todo el Perú.';
+    'Explora el catálogo completo de Plastitex: tomatodos, bolsas, mochilas y pad mouse, personalizables con tu logo. Envío a todo el Perú.';
   return {
     title,
     description,

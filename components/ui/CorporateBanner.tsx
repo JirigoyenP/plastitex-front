@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { Building2, ArrowRight, MessageCircle } from 'lucide-react';
 import { WHATSAPP } from '@/lib/config';
+import { trackInteraction } from '@/lib/tracking';
 
 export default function CorporateBanner() {
   return (
@@ -46,6 +47,7 @@ export default function CorporateBanner() {
                 href={WHATSAPP.link('Hola Plastitex, quiero cotizar merchandising corporativo para mi empresa.')}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() => trackInteraction('whatsapp_click', { location: 'corporate_banner' })}
                 className="inline-flex items-center justify-center gap-2 bg-white/10 hover:bg-white/20
                            backdrop-blur-sm text-white border border-white/20
                            px-7 py-3 rounded-full text-sm font-semibold transition-all

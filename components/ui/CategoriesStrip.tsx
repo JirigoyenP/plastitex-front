@@ -1,242 +1,254 @@
 'use client';
 
-
 import Image from 'next/image';
-
 import Link from 'next/link';
-import { useEffect, useRef, useState, useCallback } from 'react';
-import {
-  ArrowRight,
-  ChevronLeft,
-  ChevronRight,
-  Coffee,
-  Key,
-  Mouse,
-  Usb,
-  Package,
-  type LucideIcon,
-} from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { ArrowRight, Plus } from 'lucide-react';
 import type { Category } from '@/types';
-type IconType =
-  | LucideIcon
-  | React.ComponentType<{ className?: string }>;
 
-const TomatodoIcon = ({ className = '' }) => (
-  <Image
-    src="/icons/tomatodo.webp"
-    alt="Tomatodo"
-    width={28}
-    height={28}
-    className={className}
-  />
-);
+/**
+ * Acordeón de categorías.
+ *
+ * En escritorio los paneles comparten una fila: el activo se expande y los demás
+ * se contraen a una franja con el nombre en vertical. El panel activo cambia al
+ * pasar el mouse o al enfocar con el teclado, y en táctil con un toque.
+ *
+ * En móvil el acordeón no funciona —no hay ancho que repartir ni hover—, así que
+ * los paneles se apilan como tarjetas anchas. Es la misma información con otra
+ * forma, no una versión recortada.
+ *
+ * La imagen de cada panel es la de la categoría en la base de datos, de modo que
+ * añadir o quitar categorías desde el admin se refleja acá sin tocar código.
+ */
 
-const BarmatIcon = ({ className = '' }) => (
-  <Image
-    src="/icons/barmat.webp"
-    alt="Barmat"
-    width={28}
-    height={28}
-    className={className}
-  />
-);
-// Mapeo slug → ícono. Si una categoría no está aquí, usa Package por defecto.
-const CATEGORY_ICONS: Record<string, IconType> = {
-  tomatodos:   TomatodoIcon,
-  llaveros:    Key,
-  mugs:        Coffee,
-  'pad-mouse': Mouse,
-  usb:         Usb,
-  barmats:     BarmatIcon,
+/** Copia de apoyo por categoría. Si una no está, se usa el texto genérico. */
+const COPY: Record<string, string> = {
+  tomatodos:
+    'Botellas y tomatodos deportivos en decenas de colores, con tu logo a todo color.',
+  'bolsas-y-mochilas':
+    'Bolsas ecológicas, mochilas y maletines personalizados para campañas y eventos.',
+  'pad-mouse':
+    'Mousepads rígidos, con gel o ergonómicos, impresos con el diseño de tu marca.',
 };
-
-// Ancho fijo de cada card en píxeles
-const CARD_WIDTH = 150;
-const CARD_GAP = 12; // gap-3 en Tailwind
+const COPY_GENERICO = 'Personalizados con tu logo, listos para tu próxima campaña.';
 
 interface Props {
   categories: Category[];
 }
 
 export default function CategoriesStrip({ categories }: Props) {
-  const scrollerRef = useRef<HTMLDivElement>(null);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(false);
-  const [hasOverflow, setHasOverflow] = useState(false);
+  const [activo, setActivo] = useState(0);
+  const [esTactil, setEsTactil] = useState(false);
 
-  // ─── Detectar estado del scroll ──────────────────────────────────────────
-  const updateScrollState = useCallback(() => {
-    const el = scrollerRef.current;
-    if (!el) return;
-
-    const { scrollLeft, scrollWidth, clientWidth } = el;
-    const overflow = scrollWidth > clientWidth + 2; // tolerancia 2px
-
-    setHasOverflow(overflow);
-    setCanScrollLeft(scrollLeft > 2);
-    setCanScrollRight(overflow && scrollLeft < scrollWidth - clientWidth - 2);
-  }, []);
-
-  // Detectar al montar y al resize
+  // En táctil no hay hover: el panel se abre al tocarlo y el enlace se sigue en
+  // el segundo toque. Se detecta una sola vez, al montar.
   useEffect(() => {
-    updateScrollState();
-
-    const el = scrollerRef.current;
-    if (!el) return;
-
-    el.addEventListener('scroll', updateScrollState, { passive: true });
-    window.addEventListener('resize', updateScrollState);
-
-    // ResizeObserver para detectar cambios de tamaño del contenedor
-    const resizeObserver = new ResizeObserver(updateScrollState);
-    resizeObserver.observe(el);
-
-    return () => {
-      el.removeEventListener('scroll', updateScrollState);
-      window.removeEventListener('resize', updateScrollState);
-      resizeObserver.disconnect();
-    };
-  }, [updateScrollState, categories.length]);
-
-  // ─── Funciones de scroll por flechas ─────────────────────────────────────
-  const scrollByCards = useCallback((direction: 'left' | 'right') => {
-    const el = scrollerRef.current;
-    if (!el) return;
-
-    // Scrollear ~3 cards a la vez
-    const distance = (CARD_WIDTH + CARD_GAP) * 3;
-    el.scrollBy({
-      left: direction === 'right' ? distance : -distance,
-      behavior: 'smooth',
-    });
+    setEsTactil(window.matchMedia('(hover: none)').matches);
   }, []);
 
-  if (!categories || categories.length === 0) return null;
+  const abrir = useCallback((i: number) => setActivo(i), []);
+
+  if (!categories?.length) return null;
 
   return (
     <section
-      className="bg-white border-b border-gray-100 py-6 md:py-8"
-      aria-labelledby="categories-strip-heading"
+      className="bg-white py-14 sm:py-20"
+      aria-labelledby="categorias-heading"
     >
       <div className="container-wide">
-        {/* ─── Header con flechas a la derecha ─── */}
-        <header className="flex items-end justify-between gap-4 mb-4">
+        {/* ── Encabezado ── */}
+        <header className="mb-8 flex flex-col gap-4 md:mb-10 md:flex-row md:items-end md:justify-between">
           <div>
-            <p className="text-brand-turquoise text-[11px] font-bold uppercase tracking-[0.2em] mb-1">
-              Explora por categoría
-            </p>
             <h2
-              id="categories-strip-heading"
-              className="text-xl sm:text-2xl font-bold text-brand-navy tracking-tight"
+              id="categorias-heading"
+              className="text-3xl font-bold tracking-tight text-brand-navy sm:text-4xl"
             >
-              Encuentra lo que buscas
+              Explora nuestras{' '}
+              <span className="relative whitespace-nowrap text-brand-turquoise">
+                categorías
+                <span
+                  aria-hidden="true"
+                  className="absolute -bottom-1.5 left-0 h-1 w-full rounded-full bg-brand-turquoise/30"
+                />
+              </span>
             </h2>
           </div>
-
-          <div className="flex items-center gap-2">
-            {/* Link "Ver todas" — siempre visible en desktop */}
-            <Link
-              href="/catalogo"
-              className="hidden sm:inline-flex items-center gap-1.5 text-sm font-semibold
-                         text-brand-navy hover:text-brand-turquoise transition-colors group mr-2"
-            >
-              Ver todas
-              <ArrowRight
-                size={16}
-                strokeWidth={2.5}
-                className="transition-transform group-hover:translate-x-0.5"
-              />
-            </Link>
-
-            {/* Flechas — solo si hay overflow, solo desktop */}
-            {hasOverflow && (
-              <div className="hidden md:flex items-center gap-1.5">
-                <button
-                  onClick={() => scrollByCards('left')}
-                  disabled={!canScrollLeft}
-                  aria-label="Categorías anteriores"
-                  className="w-8 h-8 rounded-full bg-white border border-gray-200
-                             flex items-center justify-center
-                             text-brand-navy hover:border-brand-turquoise hover:text-brand-turquoise
-                             disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:text-brand-navy
-                             transition-all"
-                >
-                  <ChevronLeft size={14} strokeWidth={2.5} />
-                </button>
-                <button
-                  onClick={() => scrollByCards('right')}
-                  disabled={!canScrollRight}
-                  aria-label="Más categorías"
-                  className="w-8 h-8 rounded-full bg-brand-navy
-                             flex items-center justify-center text-white
-                             hover:bg-brand-turquoise
-                             disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-brand-navy
-                             transition-all"
-                >
-                  <ChevronRight size={14} strokeWidth={2.5} />
-                </button>
-              </div>
-            )}
-          </div>
+          <p className="max-w-md text-[15px] leading-relaxed text-gray-500">
+            Encuentra los productos ideales para potenciar tu marca y sorprender a tus
+            clientes.
+          </p>
         </header>
 
-        {/* ─── Carrusel ─── */}
+        {/* ══════════ ESCRITORIO — acordeón ══════════ */}
         <div
-          ref={scrollerRef}
-          className="flex gap-3 overflow-x-auto snap-x snap-mandatory scrollbar-hide
-                     -mx-3 px-3 sm:-mx-5 sm:px-5 lg:-mx-8 lg:px-8 xl:mx-0 xl:px-0"
+          className="hidden gap-3 md:flex md:h-[420px] lg:h-[460px]"
+          onMouseLeave={() => setActivo(0)}
         >
-          {categories.map((cat) => (
-            <CategoryCard key={cat.id} category={cat} />
+          {categories.map((cat, i) => {
+            const abierto = i === activo;
+            return (
+              <Link
+                key={cat.id}
+                href={`/catalogo?categoria=${cat.slug}`}
+                aria-label={`Ver productos de ${cat.name}`}
+                onMouseEnter={() => !esTactil && abrir(i)}
+                onFocus={() => abrir(i)}
+                onClick={(e) => {
+                  // Táctil: el primer toque abre, el segundo navega.
+                  if (esTactil && !abierto) {
+                    e.preventDefault();
+                    abrir(i);
+                  }
+                }}
+                className={`
+                  group relative isolate overflow-hidden rounded-2xl bg-brand-navy
+                  transition-[flex-grow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]
+                  motion-reduce:transition-none
+                  focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4
+                  focus-visible:outline-brand-turquoise
+                  ${abierto ? 'flex-[5]' : 'flex-[1] hover:flex-[1.15]'}
+                `}
+              >
+                {/* Fondo.
+                    Va siempre a `cover`: la foto llena el panel de borde a borde.
+                    Con las fotos cuadradas de hoy el recorte se come parte del
+                    surtido, pero probamos `contain` y era peor — la imagen
+                    quedaba flotando como un bloque pegado sobre el azul. A
+                    medida que entren más categorías el panel abierto se estrecha,
+                    se acerca al cuadrado de la foto y el recorte se reduce solo. */}
+                <Image
+                  src={cat.image ?? '/logo_sin_frase.webp'}
+                  alt=""
+                  fill
+                  sizes="(max-width: 1280px) 60vw, 720px"
+                  className={`
+                    object-cover transition-transform duration-700
+                    ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04]
+                    motion-reduce:transition-none motion-reduce:group-hover:scale-100
+                    ${abierto ? 'scale-100' : 'scale-110'}
+                  `}
+                />
+
+                {/* Velo: fuerte cuando está cerrado para que el texto vertical
+                    se lea sobre cualquier foto; degradado cuando está abierto. */}
+                <div
+                  aria-hidden="true"
+                  className={`
+                    absolute inset-0 transition-opacity duration-500 motion-reduce:transition-none
+                    ${abierto
+                      ? 'bg-gradient-to-t from-brand-navy via-brand-navy/70 to-brand-navy/10'
+                      : 'bg-brand-navy/80'}
+                  `}
+                />
+
+                {/* ─── Contenido abierto ─── */}
+                <div
+                  className={`
+                    absolute inset-0 flex flex-col justify-between p-7 lg:p-8
+                    transition-opacity duration-300
+                    ${abierto ? 'opacity-100 delay-150' : 'pointer-events-none opacity-0'}
+                  `}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="font-bold leading-none tracking-tight text-white/25 text-6xl lg:text-7xl"
+                  >
+                    {String(i + 1).padStart(2, '0')}
+                  </span>
+
+                  <div className="max-w-sm">
+                    <h3 className="text-2xl font-bold uppercase leading-tight tracking-tight text-white lg:text-3xl">
+                      {cat.name}
+                    </h3>
+                    <p className="mt-3 text-sm leading-relaxed text-white/75">
+                      {COPY[cat.slug] ?? COPY_GENERICO}
+                    </p>
+                    <span
+                      className="mt-6 inline-flex items-center gap-2 rounded-full bg-brand-turquoise
+                                 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-brand-turquoise/25
+                                 transition-transform duration-300 group-hover:translate-x-1
+                                 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
+                    >
+                      Explorar productos
+                      <ArrowRight size={16} strokeWidth={2.5} />
+                    </span>
+                  </div>
+                </div>
+
+                {/* ─── Contenido cerrado ─── */}
+                <div
+                  className={`
+                    absolute inset-0 flex flex-col items-center justify-between py-7
+                    transition-opacity duration-300
+                    ${abierto ? 'pointer-events-none opacity-0' : 'opacity-100 delay-150'}
+                  `}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full
+                               border border-white/40 text-white transition-colors duration-300
+                               group-hover:border-white group-hover:bg-white/10"
+                  >
+                    <Plus size={20} strokeWidth={2} />
+                  </span>
+
+                  {/* El nombre en vertical: se lee de abajo hacia arriba. */}
+                  <span
+                    className="whitespace-nowrap text-lg font-bold uppercase tracking-wide text-white lg:text-xl"
+                    style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
+                  >
+                    {cat.name}
+                  </span>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+
+        {/* ══════════ MÓVIL — tarjetas apiladas ══════════ */}
+        <div className="flex flex-col gap-4 md:hidden">
+          {categories.map((cat, i) => (
+            <Link
+              key={cat.id}
+              href={`/catalogo?categoria=${cat.slug}`}
+              aria-label={`Ver productos de ${cat.name}`}
+              className="group relative isolate h-52 overflow-hidden rounded-2xl
+                         focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4
+                         focus-visible:outline-brand-turquoise"
+            >
+              <Image
+                src={cat.image ?? '/logo_sin_frase.webp'}
+                alt=""
+                fill
+                sizes="100vw"
+                className="object-cover transition-transform duration-500 group-active:scale-105 motion-reduce:transition-none"
+              />
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-gradient-to-t from-brand-navy via-brand-navy/65 to-brand-navy/15"
+              />
+              <div className="absolute inset-0 flex flex-col justify-between p-5">
+                <span
+                  aria-hidden="true"
+                  className="text-4xl font-bold leading-none text-white/25"
+                >
+                  {String(i + 1).padStart(2, '0')}
+                </span>
+                <div>
+                  <h3 className="text-xl font-bold uppercase leading-tight tracking-tight text-white">
+                    {cat.name}
+                  </h3>
+                  <span className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-aqua">
+                    Explorar
+                    <ArrowRight size={15} strokeWidth={2.5} />
+                  </span>
+                </div>
+              </div>
+            </Link>
           ))}
         </div>
       </div>
+
     </section>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Card individual
-// ─────────────────────────────────────────────────────────────────────────────
-function CategoryCard({ category }: { category: Category }) {
-  const Icon = CATEGORY_ICONS[category.slug] ?? Package;
-
-  return (
-    <Link
-      href={`/catalogo?categoria=${category.slug}`}
-      style={{ width: `${CARD_WIDTH}px` }}
-      className="
-        group flex-shrink-0 snap-start
-        bg-white border border-gray-200 hover:border-brand-turquoise
-        rounded-xl p-4
-        flex flex-col items-center justify-center gap-2
-        aspect-square
-        transition-all duration-300
-        hover:-translate-y-1 hover:shadow-lg
-      "
-      aria-label={`Ver categoría ${category.name}`}
-    >
-      {/* Ícono en círculo */}
-      <div
-        className="
-          w-12 h-12 rounded-lg
-          bg-brand-light group-hover:bg-brand-turquoise
-          flex items-center justify-center
-          transition-all duration-300 group-hover:scale-110
-        "
-      >
-        <Icon
-          size={22}
-          strokeWidth={1.8}
-          className="text-brand-navy group-hover:text-white transition-colors"
-        />
-      </div>
-
-      {/* Nombre */}
-      <span className="text-xs font-semibold text-brand-navy text-center leading-tight
-                       group-hover:text-brand-turquoise transition-colors line-clamp-2">
-        {category.name}
-      </span>
-    </Link>
   );
 }

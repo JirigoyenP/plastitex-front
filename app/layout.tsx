@@ -10,6 +10,7 @@ import { getCategoriesServer } from '@/lib/api';
 import JsonLd from '@/components/seo/JsonLd';
 import GoogleAnalytics from '@/components/analytics/GoogleAnalytics';
 import PageViewTracker from '@/components/analytics/PageViewTracker';
+import MetaPixel from '@/components/analytics/MetaPixel';
 import {
   SITE_URL,
   organizationSchema,
@@ -32,7 +33,7 @@ export const metadata: Metadata = {
     template: '%s | Plastitex',
   },
   description:
-    'Fabricantes de artículos publicitarios y merchandising personalizado con tu logo: mugs, tomatodos, botellas, USB, textiles y más. Cotiza al por mayor con envío a todo el Perú.',
+    'Fabricantes de artículos publicitarios y merchandising personalizado con tu logo: tomatodos, bolsas, mochilas y pad mouse. Cotiza al por mayor con envío a todo el Perú.',
   keywords: [
     'artículos publicitarios',
     'merchandising',
@@ -98,6 +99,7 @@ export default async function RootLayout({
     <html lang="es" className={inter.variable} suppressHydrationWarning>
       <body className="bg-white text-gray-900 antialiased font-sans">
         <GoogleAnalytics />
+        <MetaPixel />
         <PageViewTracker />
         {/* Datos estructurados globales: identidad de marca, sitio y local físico. */}
         <JsonLd data={[organizationSchema(), websiteSchema(), localBusinessSchema()]} />

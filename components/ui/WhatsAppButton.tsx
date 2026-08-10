@@ -2,6 +2,7 @@
 
 import { MessageCircle } from 'lucide-react';
 import { WHATSAPP } from '@/lib/config';
+import { trackInteraction } from '@/lib/tracking';
 
 export default function WhatsAppButton() {
   const url = WHATSAPP.link('¡Hola! Estoy interesado en sus productos. ¿Me pueden ayudar?');
@@ -11,6 +12,7 @@ export default function WhatsAppButton() {
       href={url}
       target="_blank"
       rel="noopener noreferrer"
+      onClick={() => trackInteraction('whatsapp_click', { location: 'floating' })}
       className="fixed bottom-6 right-6 z-50 flex items-center gap-2 bg-green-500 hover:bg-green-600 text-white px-4 py-3 rounded-full shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-110 active:scale-95 group"
     >
       <MessageCircle size={22} />

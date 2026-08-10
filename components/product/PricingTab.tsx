@@ -94,9 +94,6 @@ export default function PricingTab({
             const label    = next
               ? `${formatInt(tier.min_quantity)} – ${formatInt(next.min_quantity - 1)} uds`
               : `${formatInt(tier.min_quantity)}+ uds`;
-            const savings  = i > 0
-              ? Math.round((1 - parseFloat(String(tier.unit_price)) / parseFloat(String(tiers[0].unit_price))) * 100)
-              : 0;
 
             return (
               <button
@@ -109,14 +106,12 @@ export default function PricingTab({
                 <div className="flex items-center gap-2">
                   <div className={`w-1.5 h-1.5 rounded-full flex-shrink-0
                     ${isActive ? 'bg-brand-orange' : 'bg-gray-200'}`} />
+                  {/* Sin badge de porcentaje de descuento: el cliente prefiere
+                      que la escala se lea por su precio por unidad, no por
+                      cuánto se "ahorra" respecto del primer tramo. */}
                   <span className={`text-xs ${isActive ? 'font-bold text-brand-navy' : 'text-gray-500'}`}>
                     {label}
                   </span>
-                  {savings > 0 && (
-                    <span className="text-[9px] font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded-full">
-                      -{savings}%
-                    </span>
-                  )}
                 </div>
                 <div className="flex items-center gap-1.5">
                   <span className={`text-sm font-black ${isActive ? 'text-brand-orange' : 'text-brand-navy'}`}>

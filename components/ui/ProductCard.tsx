@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { ShoppingBag, Building2, Package, Sparkles, ArrowRight, Users } from 'lucide-react';
@@ -15,8 +14,6 @@ interface ProductCardProps {
 }
 
 export default function ProductCard({ product, isVisible, wholesale = false }: ProductCardProps) {
-  const [activeTierIndex, setActiveTierIndex] = useState<number | null>(null);
-
   const displayImage = product.image;
 
   const minUnits = product.min_units ?? 1;
@@ -25,11 +22,10 @@ export default function ProductCard({ product, isVisible, wholesale = false }: P
   const href = wholesale ? `/${product.slug}/mayorista` : `/${product.slug}`;
 
   const allTiers = product.pricing_tiers ?? [];
-  // Rangos mayoristas = los ≥ umbral. En modo mayorista solo se muestran esos;
-  // si el producto aún no tiene rango mayorista, no hay chips y cae al precio base.
+  // La tarjeta ya NO lista los rangos de precio: satura la grilla y el detalle
+  // del producto es el sitio para negociar cantidades. Los rangos mayoristas se
+  // siguen calculando solo para saber desde qué precio arranca el mayoreo.
   const wsTiers = allTiers.filter((t) => t.min_quantity >= wholesaleThreshold);
-  const displayTiers = wholesale ? wsTiers : allTiers;
-  const hasTiers = displayTiers.length > 0;
 
   const isOutOfStock = product.stock === 0;
   const isLowStock = product.stock > 0 && product.stock <= 5;
@@ -40,26 +36,21 @@ export default function ProductCard({ product, isVisible, wholesale = false }: P
     ? wsTiers.reduce((m, t) => (t.min_quantity < m.min_quantity ? t : m))
     : null;
 
-  const activeTier = activeTierIndex !== null ? displayTiers[activeTierIndex] : null;
   // Precio de cabecera: catálogo normal → PRECIO BASE; catálogo mayorista → precio
   // del rango de entrada mayorista (o precio base si aún no tiene rango mayorista).
-  const startPrice = wholesale
+  const displayedPrice = wholesale
     ? (wsEntry ? parseFloat(String(wsEntry.unit_price)) : basePrice)
     : basePrice;
-  const displayedPrice = activeTier ? parseFloat(String(activeTier.unit_price)) : startPrice;
 
-  const priceLabel = activeTier
-    ? `${formatQuantity(activeTier.min_quantity)}+ uds`
-    : wholesale && wsEntry
-      ? `Desde ${formatQuantity(wsEntry.min_quantity)} uds`
-      : 'Desde';
+  const priceLabel = wholesale && wsEntry
+    ? `Desde ${formatQuantity(wsEntry.min_quantity)} uds`
+    : 'Desde';
 
   return (
     <div
       className="group relative bg-white rounded-xl border border-gray-100 flex flex-col overflow-hidden
                  hover:shadow-[0_6px_20px_rgba(27,43,94,0.09)] hover:border-brand-turquoise/15
                  transition-all duration-300"
-      onMouseLeave={() => setActiveTierIndex(null)}
     >
       {/* ── Imagen ─────────────────────────────────────────────── */}
       <Link
@@ -103,7 +94,7 @@ export default function ProductCard({ product, isVisible, wholesale = false }: P
             alt={product.name}
             fill
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
-            className={`object-contain p-4 transition-all duration-500 group-hover:scale-[1.06] ${
+            className={`object-contain p-3 sm:p-4 transition-all duration-500 group-hover:scale-[1.06] ${
               isOutOfStock ? 'opacity-40 grayscale' : ''
             }`}
           />
@@ -144,7 +135,7 @@ export default function ProductCard({ product, isVisible, wholesale = false }: P
             {product.category_name}
           </p>
           <Link href={href}>
-            <h3 className="text-[15px] font-bold text-brand-navy leading-snug line-clamp-2
+            <h3 className="text-[13.5px] sm:text-[15px] font-bold text-brand-navy leading-snug line-clamp-2
                            group-hover:text-brand-turquoise transition-colors duration-200">
               {product.name}
             </h3>
@@ -171,39 +162,16 @@ export default function ProductCard({ product, isVisible, wholesale = false }: P
           )}
         </div>
 
-        {/* Tiers / mínimo */}
-        <div className="min-h-[24px] flex items-start mt-1">
-          {hasTiers ? (
-            <div className="flex flex-wrap gap-1">
-              {displayTiers.slice(0, 2).map((tier, i) => (
-                <button
-                  key={i}
-                  onMouseEnter={() => setActiveTierIndex(i)}
-                  onMouseLeave={() => setActiveTierIndex(null)}
-                  onClick={(e) => e.preventDefault()}
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition-all duration-150
-                              ${activeTierIndex === i
-                                ? 'bg-brand-navy text-white border-brand-navy shadow-sm scale-105'
-                                : 'bg-brand-navy/5 text-brand-navy/70 border-brand-navy/15 hover:bg-brand-navy/10'
-                              }`}
-                >
-                  {formatQuantity(tier.min_quantity)}+ → S/{formatPrice(parseFloat(String(tier.unit_price)))}
-                </button>
-              ))}
-              {displayTiers.length > 2 && (
-                <span className="self-center px-2 py-0.5 rounded-full text-[10px] font-bold
-                                 bg-brand-navy/5 text-brand-navy/50 border border-brand-navy/10">
-                  +{displayTiers.length - 2}
-                </span>
-              )}
-            </div>
-          ) : product.min_units > 1 ? (
+        {/* Compra mínima. No es un rango de precio: es una condición de venta
+            que el cliente necesita saber antes de entrar al producto. */}
+        {product.min_units > 1 && (
+          <div className="min-h-[24px] flex items-start mt-1">
             <div className="flex items-center gap-1 text-amber-600 bg-amber-50 rounded-md px-2 py-0.5 w-fit">
               <Users size={11} strokeWidth={2.5} />
               <span className="text-[10px] font-bold">Mín. {product.min_units} uds</span>
             </div>
-          ) : null}
-        </div>
+          </div>
+        )}
 
         {/* Precio */}
         <div className="mt-auto pt-2 border-t border-gray-50 flex items-end justify-between gap-2">
@@ -212,10 +180,7 @@ export default function ProductCard({ product, isVisible, wholesale = false }: P
             <p className="text-[11px] text-gray-400 font-semibold mb-0 transition-all duration-150">
               {priceLabel}
             </p>
-            <p
-              className={`text-base font-black leading-none transition-all duration-150
-                          ${activeTierIndex !== null ? 'text-brand-turquoise' : 'text-brand-navy'}`}
-            >
+            <p className="text-base font-black leading-none text-brand-navy">
               S/ {formatPrice(displayedPrice)}
             </p>
           </div>

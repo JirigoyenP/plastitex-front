@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { MessageCircle, Mail, MapPin, Phone, Heart } from 'lucide-react';
 import { FaFacebookF, FaInstagram, FaTiktok, FaLinkedinIn, FaYoutube } from 'react-icons/fa';
 import { WHATSAPP } from '@/lib/config';
+import TrackedWhatsAppLink from '@/components/ui/TrackedWhatsAppLink';
 
 const SOCIAL = {
   facebook:  'https://www.facebook.com/multiindustriasplastitex?locale=es_LA',
@@ -70,9 +71,8 @@ export default function Footer() {
             </h4>
             <ul className="space-y-3">
               <FooterLink href="/catalogo?category=tomatodos">Tomatodos</FooterLink>
-              <FooterLink href="/catalogo?category=mugs">Mugs personalizados</FooterLink>
-              <FooterLink href="/catalogo?category=llaveros">Llaveros</FooterLink>
-              <FooterLink href="/catalogo?category=usb">USB personalizados</FooterLink>
+              <FooterLink href="/catalogo?category=bolsas-y-mochilas">Bolsas y mochilas</FooterLink>
+              <FooterLink href="/catalogo?category=pad-mouse">Pad mouse</FooterLink>
               <FooterLink href="/catalogo">Ver todo el catálogo</FooterLink>
             </ul>
           </div>
@@ -84,10 +84,9 @@ export default function Footer() {
             </h4>
             <ul className="space-y-3.5">
               <li>
-                <a
+                <TrackedWhatsAppLink
                   href={WHATSAPP_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  location="footer"
                   className="flex items-start gap-2.5 text-white/70 hover:text-green-400
                              text-sm transition-colors group"
                 >
@@ -95,7 +94,7 @@ export default function Footer() {
                   <div>
                     <span className="block">{WHATSAPP.display}</span>
                   </div>
-                </a>
+                </TrackedWhatsAppLink>
               </li>
               <li>
                 <a
